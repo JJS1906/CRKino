@@ -1,0 +1,266 @@
+# Version 2.0.0
+
+display:
+  # Color used when a screen is blanked after creation or video completion.
+  # Supports names (WHITE, BLACK, GRAY, TRANSPARENT), hex (#FFFFFF), or map bytes (34).
+  blank-color: WHITE
+
+# YouTube Download Settings
+youtube:
+  # Whether to require one-time consent before downloading the self-contained
+  # yt-dlp and Deno media tools into the plugin data directory.
+  require-consent: true
+
+  tools:
+    # stable or nightly. Stable changes less often; nightly receives site fixes sooner.
+    yt-dlp-channel: stable
+
+    # Refresh a working yt-dlp installation after this many days.
+    # Failed updates keep using the last verified working version. 0 disables refreshes.
+    update-interval-days: 7
+
+    # Optional path to your own ffmpeg executable (or the folder containing it).
+    # ffprobe is expected next to it. Requires a restart.
+    # Leave empty for automatic setup: the bundled ffmpeg is used, then ffmpeg
+    # from PATH. If neither works (e.g. headless hosts missing libxcb-shm.so.0),
+    # a static ffmpeg build is downloaded into the tools folder, using the same
+    # consent as the other media tools.
+    ffmpeg-path: ""
+
+  # Optional authentication is read from youtube_cookies.txt in the plugin directory.
+  # Public media is always tried anonymously first. Cookies are only used when the
+  # provider explicitly requires authentication and the file passes format validation.
+
+  # Auto-convert downloaded videos to 20 FPS by default
+  # Can be overridden with --no-convert flag
+  auto-convert-fps: true
+
+# Performance Settings
+performance:
+  # Maximum map patch packets prepared per video frame.
+  # Existing max-packets-per-tick values are still accepted as a legacy fallback.
+  max-map-packets-per-frame: 150
+
+  # Audio/video sync strategy for playback timing drift.
+  av-sync:
+    # Drift threshold in milliseconds before catch-up starts.
+    # 150ms is conservative and avoids overreacting to minor jitter.
+    threshold-ms: 150
+
+    # Maximum sequential frames dropped per processing cycle while behind.
+    # Keep this modest to avoid decode spikes on low-core hosts.
+    max-drop-frames-per-cycle: 8
+
+    # If drift exceeds this many frames, use a hard decoder seek as fallback.
+    # Large jumps are better handled by seek than dropping hundreds of frames.
+    hard-seek-threshold-frames: 120
+
+
+    # Enables rate-limited debug logging for A/V sync corrections.
+    debug-logging: false
+
+  # Number of threads for frame processing
+  processing-threads: 4
+
+  # Experimental fullscreen film encodes map tiles independently. A larger
+  # pool lowers frame latency on hosts with spare CPU capacity.
+  experimental-film-threads: 8
+
+  # Send only changed map regions. Disabling this sends full maps every frame.
+  inter-frame-compression: true
+
+  # Minimum changed pixels percentage to send a full map update instead of patch
+  # Lower = more granular updates, Higher = fewer packets
+  full-update-threshold: 75
+
+  # Bandwidth Optimization Settings
+  # These reduce network usage by being smarter about which tiles to update
+  bandwidth:
+    # Enable spatial downsampling (checkerboard pattern updates)
+    # Updates tiles in alternating pattern during low-motion scenes
+    # Recommended: true (reduces bandwidth ~30-50% in static/slow scenes)
+    spatial-downsampling: true
+
+    # Enable entropy filtering (skip dithering noise)
+    # Skips micro-updates that are just dithering artifacts
+    # Recommended: true (reduces bandwidth ~10-20%)
+    entropy-filtering: true
+
+    # Minimum unique colors in a change region to be considered significant
+    # Higher = more aggressive filtering, lower bandwidth
+    # Range: 2-10, Recommended: 3-4
+    min-unique-colors: 3
+
+    # Patch strategy for map updates:
+    # BOUNDING_BOX = one patch per tile (default)
+    # MULTI_REGION = split sparse changes into multiple map patches
+    # FULL_MAP = always send full 128x128 map data
+    patching:
+      strategy: MULTI_REGION
+
+      # Block size used while grouping changed pixels for MULTI_REGION
+      # Lower values find tighter patches and usually reduce bandwidth further
+      multi-region-block-size: 8
+
+      # Hard cap for number of patches sent per tile in MULTI_REGION
+      # Higher values improve compression for sparse noise/motion at some CPU cost
+      max-patches-per-tile: 24
+
+      # Upper bound on patches per map for fullscreen film. Each map sends the
+      # patch layout that is smallest after packet compression, so a higher
+      # bound never costs more bandwidth; 1 always sends one rectangle.
+      film-patches-per-tile: 8
+
+      # Ignore tiny patch components below this area (pixels)
+      # Range: 1-16384
+      min-patch-area: 16
+
+      # Additional estimated packet overhead per patch for split-vs-single heuristic.
+      # Values below the built-in 16-byte protocol estimate use that estimate.
+      packet-overhead-bytes: 0
+
+    # Estimated per-viewer map bandwidth target (payload plus packet framing).
+    # A critical map update or a new viewer's full snapshot can exceed it.
+    target:
+      enabled: false
+      bytes-per-second: 20971520
+
+    # Fullscreen film adjusts its temporal reuse precision toward this per-viewer
+    # rate. This does not skip frames or cap packets; complex scenes may exceed it.
+    film-temporal-target-bytes-per-second: 9437184
+
+    # Adaptive bandwidth behavior based on analyzed frame content
+    adaptive:
+      # Motion score where frame is considered high-motion (0.0 - 1.0)
+      high-motion-threshold: 0.12
+      # Flatness threshold used to allow smaller patch areas in flat scenes
+      flat-threshold: 0.70
+
+# Audio Settings
+audio:
+  # Duration of each audio chunk in milliseconds
+  # Smaller = more precise pause/resume, Larger = fewer files
+  chunk-duration-ms: 5000
+
+  # Audio bitrate for extracted audio (higher = better quality, larger files)
+  bitrate: 192000
+
+  # Parallel Vorbis encoders used while creating resource-pack chunks.
+  # 0 = automatic (one worker per four logical CPUs, capped at 4).
+  conversion-threads: 0
+
+# CRKino: Kino-Ton live über Simple Voice Chat (wenn installiert).
+# Gilt für Wiedergabe OHNE --audio (z. B. Livestreams). Private Säle: nur Berechtigte hören zu.
+voicechat:
+  enabled: true
+  # Hörweite in Blöcken um die Leinwand
+  distance: 48
+  # Schritte des Voice-Tons in die Konsole loggen (Fehlersuche)
+  debug: false
+
+# Resource Pack Hosting Settings
+resourcepack:
+  # Enable resource pack hosting (required for audio playback)
+  enabled: true
+
+  # Hosting mode: MCPACKS or LOCAL
+  # MCPACKS: Uses mcpacks.dev API (recommended, no setup required)
+  # LOCAL: Uses built-in HTTP server (requires port forwarding and configuration)
+  mode: MCPACKS
+
+  # Local server settings (only used if mode is LOCAL)
+  local:
+    # Server address (use your server's public IP or domain)
+    # Players must be able to reach this address
+    address: "localhost"
+
+    # CRKino: Adresse, an die der HTTP-Server bindet (leer = alle). 127.0.0.1 = nur lokal,
+    # z. B. hinter Cloudflare Tunnel oder Reverse-Proxy.
+    bind-address: ""
+
+    # CRKino: Öffentliche Basis-URL für die Ton-Pakete (leer = http://address:port).
+    # Beispiel: "https://kino.example.de"
+    public-url: ""
+
+    # Server port
+    # Make sure this port is open in your firewall and forwarded if needed
+    port: 8080
+
+  # Automatically send resource pack to players when playing video with audio
+  auto-apply: true
+
+  # Require players to accept the resource pack
+  # If true, players who decline will be kicked
+  required: false
+
+  # Resource pack prompt message (supports MiniMessage format)
+  prompt: "<yellow>This video requires a resource pack for audio playback"
+
+# Dithering Settings
+# These settings control how video frames are converted to Minecraft's limited color palette
+dithering:
+  # Dithering mode: FLOYD_STEINBERG, FLOYD_STEINBERG_REDUCED, BAYER_8X8, NONE
+  # FLOYD_STEINBERG_REDUCED is recommended for best quality/compression balance
+  mode: FLOYD_STEINBERG_REDUCED
+
+  # Error diffusion strength (0.0 - 1.0)
+  # Controls how aggressively dithering errors spread to neighboring pixels
+  # Lower values = less noise, cleaner compression, but potentially more banding
+  # Higher values = more detail preservation, but noisier and harder to compress
+  # Recommended: 0.60-0.70 for good compression, 0.75-0.85 for quality
+  error-diffusion-strength: 0.8
+
+  # Error threshold (0-255)
+  # Minimum color error before diffusion occurs
+  # Higher values = only significant errors are diffused, reducing noise
+  # Lower values = all errors are diffused, potentially creating more noise
+  # Recommended: 8-12 for clean compression, 3-5 for maximum quality
+  error-threshold: 4
+
+  # Temporal dithering settings (primarily for compression efficiency)
+  temporal:
+    # Enable temporal dithering (keeps similar colors stable between frames)
+    # This dramatically improves inter-frame compression efficiency
+    # Should almost always be enabled when inter-frame-compression is enabled
+    enabled: true
+
+    # Temporal threshold (0-255)
+    # How close a new color must be to the previous frame's color to be kept
+    # Higher values = more temporal stability = better compression
+    # Lower values = more responsive to changes = better quality on fast motion
+    # Recommended: 8-32 for aggressive compression, 4-8 for quality
+    threshold: 4
+
+    # Error quantization bits (0-7)
+    # Rounds error values to reduce sub-threshold variations
+    # Higher values = more aggressive rounding = better compression
+    # Lower values = finer error propagation = better quality
+    # Recommended: 3-4 for compression, 1-2 for quality
+    error-quantization-bits: 2
+
+  # Content-aware adaptive tuning for reducing dither churn and bandwidth.
+  adaptive:
+    enabled: true
+    high-motion-threshold: 0.12
+    low-motion-threshold: 0.05
+    flat-area-threshold: 0.70
+    motion:
+      temporal-threshold-boost: 6
+      error-quantization-boost: 1
+      error-threshold-boost: 4
+      diffusion-scale: 0.80
+    flat:
+      temporal-threshold-boost: 10
+      error-quantization-boost: 2
+      error-threshold-boost: 8
+      diffusion-scale: 0.65
+
+# Default screen settings
+defaults:
+  # Default aspect ratio for new screens
+  # Options: RATIO_16_9, RATIO_21_9, RATIO_4_3, RATIO_1_1, RATIO_2_1
+  aspect-ratio: RATIO_16_9
+
+  # Default map dimensions for new screens (width x height in maps)
+  map-width: 8
+  map-height: 5
